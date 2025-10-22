@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    platform: linux/amd64
+    container_name: hdbk_api_postgres
+    environment:
+      POSTGRES_DB: hdbk_api_example
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+    ports:
+      - "54321:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d hdbk_api_example"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hdbk_api_app
+    environment:
+      DATABASE_URI: postgresql+asyncpg://root:root@postgres:5432/hdbk_api_example
+      APPLY_MIGRATIONS: "true"
+      LOAD_SEED_DATA: "true"
+      API_KEY: secret_api_key
+      PROJECT_NAME: handbk
+      APP_TYPE: api
+      APP_VERSION: 0.1.0
+      LOG_LEVEL: DEBUG
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 3002
+      SERVER_DEBUG: "True"
+      SERVER_RELOAD: "False"
+    ports:
+      - "3002:3002"
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/handbk/api/health/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  postgres_data:
+
